@@ -1,0 +1,1602 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f2421" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Dagelijks Trainingsschema &amp; Voortgang</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #12332c 0%, #0b1320 48%, #070d16 100%);
+      color: #f1f5f9;
+      min-height: 100vh;
+      overflow-x: hidden;
+      padding-bottom: 6.5rem;
+    }
+    .glass-card {
+      background: linear-gradient(145deg, rgba(24, 41, 58, 0.94), rgba(15, 34, 34, 0.94));
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 1rem;
+      padding: 1rem;
+      box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.65);
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 0.65; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- Globale Error Banner -->
+  <div id="globalErrorBanner" class="hidden fixed top-16 inset-x-3 z-50 max-w-4xl mx-auto rounded-2xl bg-rose-950/95 border border-rose-400/60 text-rose-100 p-3.5 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="text-xs leading-relaxed">
+      <strong class="font-bold text-rose-200">Onverwachte fout:</strong>
+      <span id="globalErrorText">Er is iets misgegaan in de app.</span>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <button type="button" onclick="resetToStartData(true)" class="px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-xs transition">
+        Standaarddata herstellen
+      </button>
+      <button type="button" onclick="hideErrorBanner()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-semibold">
+        Sluiten
+      </button>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 backdrop-blur-xl bg-[#0b1320]/90 border-b border-slate-700/60">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center shadow-lg shrink-0">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white truncate">Dagelijks Trainingsschema</h1>
+          <p id="headerSubtitle" class="text-[11px] text-emerald-300/85 truncate">Start: wo 30-12-2026 • Veilige opslag</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" onclick="addNextDay()" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-emerald-300 font-semibold text-xs transition">
+          + Nieuwe dag
+        </button>
+        <button type="button" onclick="openQuickLog()" class="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-slate-950 font-semibold text-xs transition">
+          Log dag
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Melding -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden max-w-sm w-[92%] px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-emerald-400/50 text-emerald-200 text-xs font-semibold shadow-2xl text-center"></div>
+
+  <!-- Main Container -->
+  <main class="max-w-4xl mx-auto px-3 sm:px-4 pt-4 space-y-5">
+
+    <!-- ==================== TAB 1: DASHBOARD ==================== -->
+    <section id="tab-dashboard" class="space-y-4">
+      <!-- KPI Raster (2-koloms op mobiel, 4-koloms op desktop) -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5" id="kpiGrid"></div>
+
+      <!-- Grafiek 1: Dagelijks totaal Pushups & Situps -->
+      <div class="glass-card space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-white">Dagelijks totaal Pushups &amp; Situps</h2>
+              <span id="volumeBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">1 dag gelogd</span>
+            </div>
+            <p id="volumeChartDesc" class="text-[11px] text-slate-400">Volume per gelogde dag</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-period="day" onclick="setVolumePeriod('day')" class="volume-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500 text-slate-950 transition">Dag</button>
+              <button type="button" data-period="month" onclick="setVolumePeriod('month')" class="volume-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Maand</button>
+              <button type="button" data-period="year" onclick="setVolumePeriod('year')" class="volume-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Jaar</button>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-type="line" onclick="setVolumeChartType('line')" class="volume-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Lijn</button>
+              <button type="button" data-type="bar" onclick="setVolumeChartType('bar')" class="volume-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-500 text-slate-950 transition">Bars</button>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-56 sm:h-64">
+          <canvas id="chartVolume"></canvas>
+        </div>
+      </div>
+
+      <!-- Grafiek 2: Gewichtsverloop (kg) -->
+      <div class="glass-card space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-white">Gewichtsverloop (kg)</h2>
+              <span id="weightBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">1 dag gelogd</span>
+            </div>
+            <p id="weightChartDesc" class="text-[11px] text-slate-400">Dagelijkse metingen (kg)</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-period="day" onclick="setWeightPeriod('day')" class="weight-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500 text-slate-950 transition">Dag</button>
+              <button type="button" data-period="month" onclick="setWeightPeriod('month')" class="weight-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Maand</button>
+              <button type="button" data-period="year" onclick="setWeightPeriod('year')" class="weight-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Jaar</button>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-type="line" onclick="setWeightChartType('line')" class="weight-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-500 text-slate-950 transition">Lijn</button>
+              <button type="button" data-type="bar" onclick="setWeightChartType('bar')" class="weight-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Bars</button>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-56 sm:h-64">
+          <canvas id="chartWeight"></canvas>
+        </div>
+      </div>
+
+      <!-- Grafiek 3: Slaap (uren) -->
+      <div class="glass-card space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-white">Slaap (uren)</h2>
+              <span id="sleepBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">0 dagen gelogd</span>
+            </div>
+            <p id="sleepChartDesc" class="text-[11px] text-slate-400">Gemeten slaapduur in uren</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-period="day" onclick="setSleepPeriod('day')" class="sleep-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500 text-slate-950 transition">Dag</button>
+              <button type="button" data-period="month" onclick="setSleepPeriod('month')" class="sleep-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Maand</button>
+              <button type="button" data-period="year" onclick="setSleepPeriod('year')" class="sleep-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Jaar</button>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-type="line" onclick="setSleepChartType('line')" class="sleep-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Lijn</button>
+              <button type="button" data-type="bar" onclick="setSleepChartType('bar')" class="sleep-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-500 text-slate-950 transition">Bars</button>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-56 sm:h-64">
+          <canvas id="chartSleepHours"></canvas>
+        </div>
+      </div>
+
+      <!-- Grafiek 4: Cardio (min) -->
+      <div class="glass-card space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-white">Cardio (min)</h2>
+              <span id="cardioBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">0 dagen gelogd</span>
+            </div>
+            <p id="cardioChartDesc" class="text-[11px] text-slate-400">Cardiominuten per gelogde dag</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-period="day" onclick="setCardioPeriod('day')" class="cardio-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500 text-slate-950 transition">Dag</button>
+              <button type="button" data-period="month" onclick="setCardioPeriod('month')" class="cardio-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Maand</button>
+              <button type="button" data-period="year" onclick="setCardioPeriod('year')" class="cardio-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Jaar</button>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-type="line" onclick="setCardioChartType('line')" class="cardio-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-500 text-slate-950 transition">Lijn</button>
+              <button type="button" data-type="bar" onclick="setCardioChartType('bar')" class="cardio-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Bars</button>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-56 sm:h-64">
+          <canvas id="chartCardio"></canvas>
+        </div>
+      </div>
+
+      <!-- Grafiek 5 (NIEUW): Zumba Workout (min) -->
+      <div class="glass-card space-y-3 border-pink-500/25">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 class="text-sm font-bold text-white">Zumba Workout (min)</h2>
+              <span id="zumbaBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-pink-500/15 text-pink-300 border border-pink-500/35">0 dagen gelogd</span>
+            </div>
+            <p id="zumbaChartDesc" class="text-[11px] text-slate-400">Zumba-minuten per gelogde dag</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-period="day" onclick="setZumbaPeriod('day')" class="zumba-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-emerald-500 text-slate-950 transition">Dag</button>
+              <button type="button" data-period="month" onclick="setZumbaPeriod('month')" class="zumba-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Maand</button>
+              <button type="button" data-period="year" onclick="setZumbaPeriod('year')" class="zumba-period-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Jaar</button>
+            </div>
+            <div class="inline-flex rounded-xl bg-slate-900/90 p-0.5 border border-slate-700/70">
+              <button type="button" data-type="line" onclick="setZumbaChartType('line')" class="zumba-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-500 text-slate-950 transition">Lijn</button>
+              <button type="button" data-type="bar" onclick="setZumbaChartType('bar')" class="zumba-type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white transition">Bars</button>
+            </div>
+          </div>
+        </div>
+        <div class="relative h-56 sm:h-64">
+          <canvas id="chartZumba"></canvas>
+        </div>
+      </div>
+
+      <!-- Extra compacte overzichten: Stappen + 3 ringgrafieken -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="glass-card space-y-2">
+          <h2 class="text-sm font-bold text-white">Stappen per dag</h2>
+          <p class="text-[11px] text-slate-400">Dagelijks aantal stappen</p>
+          <div class="relative h-52">
+            <canvas id="chartSteps"></canvas>
+          </div>
+        </div>
+        <div class="glass-card space-y-2">
+          <h2 class="text-sm font-bold text-white">Status-verdeling</h2>
+          <p class="text-[11px] text-slate-400">Verdeling per status</p>
+          <div class="relative h-52">
+            <canvas id="chartStatus"></canvas>
+          </div>
+        </div>
+        <div class="glass-card space-y-2">
+          <h2 class="text-sm font-bold text-white">Snoepgedrag verdeling</h2>
+          <p class="text-[11px] text-slate-400">Niet / Weinig / Gem. / Veel</p>
+          <div class="relative h-52">
+            <canvas id="chartSnack"></canvas>
+          </div>
+        </div>
+        <div class="glass-card space-y-2">
+          <h2 class="text-sm font-bold text-white">Vitamines consistentie</h2>
+          <p class="text-[11px] text-slate-400">Ja vs. Nee</p>
+          <div class="relative h-52">
+            <canvas id="chartVitamins"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SCHEMA ==================== -->
+    <section id="tab-log" class="space-y-4 hidden">
+      <div class="glass-card space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/60 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-white">Dagelijkse invoer</h2>
+            <p id="logDayLabel" class="text-xs text-emerald-300 font-medium"></p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="shiftLogDate(-1)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition">← Vorige</button>
+            <input id="logDateInput" type="date" onchange="loadEntryForDate(this.value)" class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-400" />
+            <button type="button" onclick="shiftLogDate(1)" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition">Volgende →</button>
+          </div>
+        </div>
+
+        <!-- Status -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-2">Status</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="statusButtons">
+            <button type="button" data-status="Voltooid" onclick="selectStatus('Voltooid')" class="status-btn py-2.5 px-3 rounded-xl text-xs font-bold border transition">Voltooid</button>
+            <button type="button" data-status="Gedeeltelijk" onclick="selectStatus('Gedeeltelijk')" class="status-btn py-2.5 px-3 rounded-xl text-xs font-bold border transition">Gedeeltelijk</button>
+            <button type="button" data-status="Rustdag" onclick="selectStatus('Rustdag')" class="status-btn py-2.5 px-3 rounded-xl text-xs font-bold border transition">Rustdag</button>
+            <button type="button" data-status="Gepland" onclick="selectStatus('Gepland')" class="status-btn py-2.5 px-3 rounded-xl text-xs font-bold border transition">Gepland</button>
+          </div>
+        </div>
+
+        <!-- Pushups & Situps -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-emerald-300">Pushups</span>
+              <span id="pushupTotalPreview" class="text-xs font-extrabold text-white bg-emerald-500/20 px-2.5 py-0.5 rounded-full">0 totaal</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] text-slate-400">Sets</label>
+                <input id="pushupSets" type="number" min="0" max="50" oninput="updateTotalsPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Reps / set</label>
+                <input id="pushupReps" type="number" min="0" max="500" oninput="updateTotalsPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-teal-300">Situps</span>
+              <span id="situpTotalPreview" class="text-xs font-extrabold text-white bg-teal-500/20 px-2.5 py-0.5 rounded-full">0 totaal</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] text-slate-400">Sets</label>
+                <input id="situpSets" type="number" min="0" max="50" oninput="updateTotalsPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-teal-400 focus:outline-none" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Reps / set</label>
+                <input id="situpReps" type="number" min="0" max="500" oninput="updateTotalsPreview()" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-teal-400 focus:outline-none" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cardio (min) & Type -->
+        <div class="rounded-2xl bg-rose-950/25 border border-rose-500/30 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-rose-300">Cardio</span>
+            <span class="text-[11px] text-rose-200/80">Hardlopen, fietsen, wandelen…</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] text-slate-300">Duur (minuten)</label>
+              <input id="logCardioMinutes" type="number" min="0" max="600" placeholder="Bijv. 30" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-rose-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-300">Type / Notitie (optioneel)</label>
+              <input id="logCardioType" type="text" placeholder="Bijv. Hardlopen, fietsen" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-rose-400 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- NIEUW: Zumba Workout (min) & Type / Intensiteit -->
+        <div class="rounded-2xl bg-pink-950/25 border border-pink-500/35 p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-pink-300">Zumba Workout</span>
+            <span class="text-[11px] text-pink-200/80">Fitness, Toning, Gold, Latin dance…</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="text-[11px] text-slate-300">Duur (minuten)</label>
+              <input id="logZumbaMinutes" type="number" min="0" max="600" placeholder="Bijv. 45" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-pink-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="text-[11px] text-slate-300">Type / Intensiteit of Notitie</label>
+              <input id="logZumbaType" type="text" placeholder="Bijv. Zumba Fitness, Toning, Gold" class="w-full mt-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-pink-400 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Extra oefeningen -->
+        <div class="rounded-2xl bg-slate-900/60 border border-slate-700/60 p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h3 class="text-xs font-bold text-white">Extra oefeningen</h3>
+              <p class="text-[11px] text-slate-400">Bijv. Squats, Planken of Pull-ups</p>
+            </div>
+            <button type="button" onclick="addExtraExerciseRow()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs font-semibold border border-emerald-500/30 transition">
+              + Extra oefening
+            </button>
+          </div>
+          <div id="extraExercisesContainer" class="space-y-2"></div>
+        </div>
+
+        <!-- Gewicht, Stappen, Slaap (uren), RPE, Slaap/Energie -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Gewicht (kg)</label>
+            <input id="logWeight" type="number" step="0.1" min="20" max="300" placeholder="76.9" oninput="updateWeightAvgPreview()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+            <p id="weightAvgPreview" class="text-[10px] text-teal-300 mt-1">7d gem.: —</p>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Stappen</label>
+            <input id="logSteps" type="number" min="0" max="200000" step="100" placeholder="8500" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+            <p class="text-[10px] text-slate-400 mt-1">Dagelijks</p>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Slaap (uren)</label>
+            <input id="logSleepHours" type="number" min="0" max="24" step="0.1" placeholder="8.0" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+            <p class="text-[10px] text-slate-400 mt-1">Bijv. 8,0 u</p>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">RPE (1–10)</label>
+            <select id="logRpe" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none">
+              <option value="">—</option>
+              <option value="1">1 - Zeer licht</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5">5 - Gemiddeld</option>
+              <option value="6">6</option>
+              <option value="7">7 - Pittig</option>
+              <option value="8">8 - Zwaar</option>
+              <option value="9">9 - Bijna max</option>
+              <option value="10">10 - Maximaal</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Slaap/Energie (1–5)</label>
+            <select id="logSleep" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none">
+              <option value="">—</option>
+              <option value="1">1 - Slecht</option>
+              <option value="2">2 - Matig</option>
+              <option value="3">3 - Redelijk</option>
+              <option value="4">4 - Goed</option>
+              <option value="5">5 - Uitstekend</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Gesnoept? -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-2">Gesnoept?</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="snackButtons">
+            <button type="button" data-snack="Niet" onclick="selectSnack('Niet')" class="snack-btn py-2 px-2 rounded-xl text-xs font-bold border transition">Niet</button>
+            <button type="button" data-snack="Weinig" onclick="selectSnack('Weinig')" class="snack-btn py-2 px-2 rounded-xl text-xs font-bold border transition">Weinig</button>
+            <button type="button" data-snack="Gemiddeld" onclick="selectSnack('Gemiddeld')" class="snack-btn py-2 px-2 rounded-xl text-xs font-bold border transition">Gemiddeld</button>
+            <button type="button" data-snack="Veel" onclick="selectSnack('Veel')" class="snack-btn py-2 px-2 rounded-xl text-xs font-bold border transition">Veel</button>
+          </div>
+        </div>
+
+        <!-- Vitamines? -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-2">Vitamines genomen?</label>
+          <div class="grid grid-cols-2 gap-2" id="vitaminButtons">
+            <button type="button" data-vitamin="Ja" onclick="selectVitamin('Ja')" class="vitamin-btn py-2 px-3 rounded-xl text-xs font-bold border transition">Ja</button>
+            <button type="button" data-vitamin="Nee" onclick="selectVitamin('Nee')" class="vitamin-btn py-2 px-3 rounded-xl text-xs font-bold border transition">Nee</button>
+          </div>
+        </div>
+
+        <!-- Notities + Opslaan -->
+        <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+          <div class="flex-1">
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Notities / Gevoel</label>
+            <textarea id="logNotes" rows="2" placeholder="Bijv. heerlijke Zumba-les, goede energie..." class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none"></textarea>
+          </div>
+          <button type="button" onclick="saveCurrentEntry()" class="py-3 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold text-sm transition shrink-0">
+            Opslaan
+          </button>
+        </div>
+      </div>
+
+      <!-- Profiel / BMI & PR's -->
+      <div class="glass-card space-y-4">
+        <h3 class="text-sm font-bold text-white">Profiel, BMI &amp; Persoonlijke Records (PR's)</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Lengte (cm)</label>
+            <input id="schemaHeight" type="number" min="100" max="250" placeholder="180" oninput="saveProfileFromInputs()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Streefgewicht (kg)</label>
+            <input id="schemaTargetWeight" type="number" step="0.1" min="35" max="250" placeholder="74.0" oninput="saveProfileFromInputs()" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+          </div>
+        </div>
+        <div id="schemaBmiBox" class="rounded-2xl bg-slate-900/80 border border-slate-700/60 p-3.5 flex items-center justify-between"></div>
+        <div id="schemaPrGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+      </div>
+
+      <!-- Gelogde dagen + CSV/JSON Export & Import -->
+      <div class="glass-card space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-white">Gelogde dagen</h3>
+          <span id="loggedCountBadge" class="text-xs text-slate-400"></span>
+        </div>
+        <div id="loggedDaysList" class="space-y-2 max-h-80 overflow-y-auto no-scrollbar"></div>
+
+        <div class="pt-3 border-t border-slate-700/60 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <button type="button" onclick="exportCSV()" class="py-2 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-semibold text-xs transition">Export CSV</button>
+          <label class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 font-semibold text-xs text-center cursor-pointer transition">
+            Import CSV
+            <input type="file" accept=".csv,text/csv" onchange="importCSV(event)" class="hidden" />
+          </label>
+          <button type="button" onclick="exportJSON()" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-white font-semibold text-xs transition">Export JSON</button>
+          <label class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 font-semibold text-xs text-center cursor-pointer transition">
+            Import JSON
+            <input type="file" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: OPBOUW ==================== -->
+    <section id="tab-progression" class="space-y-4 hidden">
+      <div class="glass-card space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">4-Weken Progressieschema</h2>
+          <p class="text-[11px] text-slate-400">Vanaf 30-12-2026 • Automatisch met Cardio- en Zumba-totaal</p>
+        </div>
+        <div id="progressionCards" class="space-y-2.5"></div>
+      </div>
+
+      <div class="glass-card space-y-3">
+        <div>
+          <h2 class="text-sm font-bold text-white">Wekelijkse Terugblik &amp; Doelen Volgende Maand</h2>
+          <p class="text-[11px] text-slate-400">Wordt lokaal opgeslagen in je browser</p>
+        </div>
+        <div class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Hoogtepunt / Wat ging goed</label>
+            <textarea id="reviewHighlight" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" placeholder="Bijv. direct gestart met 4×20 pushups en situps + Zumba..."></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Aandachtspunt (snoepen / herstel / rust)</label>
+            <textarea id="reviewFocus" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" placeholder="Bijv. snoepen op 'Niet' of 'Weinig' houden..."></textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-1">Doel volgende maand</label>
+            <textarea id="reviewNextMonthGoal" rows="2" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-emerald-400 focus:outline-none" placeholder="Bijv. 25 dagen voltooid, 3× cardio en 3× Zumba per week..."></textarea>
+          </div>
+          <button type="button" onclick="saveReview()" class="w-full py-2.5 px-4 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold text-sm transition">
+            Terugblik &amp; doelen opslaan
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: HANDLEIDING ==================== -->
+    <section id="tab-guide" class="space-y-4 hidden">
+      <div class="glass-card space-y-3">
+        <h2 class="text-sm font-bold text-white">Korte uitleg per tabblad</h2>
+        <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4 leading-relaxed">
+          <li><strong>Dashboard:</strong> Overzicht van alle KPI's (inclusief Cardio &amp; Zumba) en interactieve grafieken met <em>Dag | Maand | Jaar</em> &amp; <em>Lijn | Bars</em> knoppen.</li>
+          <li><strong>Schema:</strong> Dagelijkse invoer voor pushups, situps, <strong>Cardio</strong>, <strong>Zumba Workout</strong>, extra oefeningen, gewicht, stappen, slaap, vitamines, snoepen, profiel/BMI en CSV/JSON import &amp; export.</li>
+          <li><strong>Opbouw:</strong> 4-weken progressieschema met voortgangsbalk, cardio- &amp; zumba-weektotaal en wekelijkse terugblik.</li>
+          <li><strong>Handleiding:</strong> Uitleg van kleurcodes, RPE-schaal, Cardio &amp; Zumba logging, Health Connect en hersteloptie.</li>
+        </ul>
+      </div>
+
+      <div class="glass-card space-y-3">
+        <h2 class="text-sm font-bold text-white">Cardio &amp; Zumba Workout bijhouden</h2>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Vul onder <strong>Schema</strong> het aantal minuten in bij <span class="text-rose-300 font-semibold">Cardio</span> (hardlopen, fietsen, wandelen) of bij <span class="text-pink-300 font-semibold">Zumba Workout</span> (Zumba Fitness, Toning, Gold, Latin dance). Op het Dashboard zie je direct de totalen, gemiddelden en interactieve grafieken per <em>Dag</em>, <em>Maand</em> of <em>Jaar</em>.
+        </p>
+      </div>
+
+      <div class="glass-card space-y-3">
+        <h2 class="text-sm font-bold text-white">Kleurcodes &amp; RPE-schaal</h2>
+        <ul class="text-xs text-slate-300 space-y-2 list-disc pl-4 leading-relaxed">
+          <li><strong>Status:</strong> Voltooid (groen), Gedeeltelijk (geel), Rustdag (blauw), Gepland (grijs).</li>
+          <li><strong>Gesnoept?:</strong> Niet (groen), Weinig (geel), Gemiddeld (oranje), Veel (rood).</li>
+          <li><strong>Vitamines?:</strong> Ja (groen), Nee (rood).</li>
+          <li><strong>RPE (1–10):</strong> 1–3 licht (makkelijk), 4–6 matig (gecontroleerd), 7–8 zwaar/effectief (2–3 reps over), 9 bijna maximaal, 10 maximaal/uitputting.</li>
+        </ul>
+      </div>
+
+      <div class="glass-card space-y-2.5">
+        <h2 class="text-sm font-bold text-white">Google Health / Health Connect (stappen &amp; slaap)</h2>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Een losse HTML-web-app kan niet direct live koppelen met <strong class="text-emerald-300">Health Connect</strong>, omdat Health Connect een lokaal Android-platform is zonder openbare web-API voor browsers.
+        </p>
+        <ul class="text-xs text-slate-300 space-y-1.5 list-disc pl-4">
+          <li><strong>Handmatige invoer:</strong> Lees je dagstappen en slaapuren af en vul ze in onder <em>Schema</em>.</li>
+          <li><strong>CSV-export/import:</strong> Verzamel gegevens in Google Sheets of een exportbestand en laad ze via <em>Import CSV</em>.</li>
+        </ul>
+      </div>
+
+      <div class="glass-card space-y-3">
+        <h2 class="text-sm font-bold text-white">Hersteloptie</h2>
+        <button id="resetTriggerBtn" type="button" onclick="toggleResetConfirm(true)" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-semibold text-xs transition">
+          Reset naar startstaat (wo 30-12-2026)
+        </button>
+        <div id="resetConfirmBox" class="hidden p-3 rounded-xl bg-rose-950/70 border border-rose-500/50 space-y-2">
+          <p class="text-xs text-rose-100">Weet je zeker dat je alle gelogde dagen wilt resetten naar de startstaat?</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="resetToStartData(false)" class="flex-1 py-2 rounded-xl bg-rose-500 hover:bg-rose-400 text-slate-950 font-bold text-xs">Ja, resetten</button>
+            <button type="button" onclick="toggleResetConfirm(false)" class="flex-1 py-2 rounded-xl bg-slate-800 text-slate-200 font-semibold text-xs">Annuleren</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="fixed bottom-0 inset-x-0 z-40 backdrop-blur-xl bg-[#0b1320]/95 border-t border-slate-700/60">
+    <div class="max-w-4xl mx-auto grid grid-cols-4 px-1 py-1.5">
+      <button type="button" data-tab="dashboard" onclick="switchTab('dashboard')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-emerald-400 bg-emerald-500/10 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13h8V3H3v10zm10 8h8V11h-8v10zM3 21h8v-6H3v6zm10-10h8V3h-8v8z"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Dashboard</span>
+      </button>
+      <button type="button" data-tab="log" onclick="switchTab('log')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Schema</span>
+      </button>
+      <button type="button" data-tab="progression" onclick="switchTab('progression')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Opbouw</span>
+      </button>
+      <button type="button" data-tab="guide" onclick="switchTab('guide')" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-slate-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        <span class="text-[10px] font-semibold mt-0.5">Handleiding</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'training_pwa_v6';
+    const START_DATE = '2026-12-30';
+
+    // Veilige helper-functies om null-reference fouten te voorkomen
+    function setText(id, val) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    }
+
+    function setHTML(id, html) {
+      const el = document.getElementById(id);
+      if (el) el.innerHTML = html;
+    }
+
+    // Veilige opslag-wrapper rond localStorage met in-memory fallback
+    const memoryStorage = new Map();
+    const safeStorage = {
+      getItem(key) {
+        try {
+          if (window.localStorage) {
+            const v = window.localStorage.getItem(key);
+            if (v !== null) return v;
+          }
+        } catch (_) {}
+        return memoryStorage.has(key) ? memoryStorage.get(key) : null;
+      },
+      setItem(key, value) {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(key, value);
+            return true;
+          }
+        } catch (_) {}
+        memoryStorage.set(key, value);
+        return false;
+      }
+    };
+
+    function cloneDefaultState() {
+      return {
+        profile: { heightCm: '', targetWeightKg: '' },
+        review: { highlight: '', focus: '', nextMonthGoal: '' },
+        entries: {
+          '2026-12-30': {
+            date: '2026-12-30',
+            status: 'Voltooid',
+            pushupSets: 4,
+            pushupReps: 20,
+            situpSets: 4,
+            situpReps: 20,
+            cardioMinutes: 0,
+            cardioType: '',
+            zumbaMin: 0,
+            zumbaType: '',
+            extraExercises: [],
+            weightKg: 76.9,
+            steps: '',
+            sleepHours: '',
+            rpe: '',
+            sleep: '',
+            snack: '',
+            vitamins: '',
+            notes: 'Startdag'
+          }
+        }
+      };
+    }
+
+    function showErrorBanner(msg) {
+      setText('globalErrorText', msg || 'Er is een onverwachte fout opgetreden.');
+      const banner = document.getElementById('globalErrorBanner');
+      if (banner) banner.classList.remove('hidden');
+    }
+
+    function hideErrorBanner() {
+      const banner = document.getElementById('globalErrorBanner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    window.addEventListener('error', (ev) => {
+      showErrorBanner(ev && ev.message ? ev.message : 'Scriptfout in de applicatie.');
+    });
+    window.addEventListener('unhandledrejection', (ev) => {
+      const reason = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Onbekende fout.';
+      showErrorBanner(reason);
+    });
+
+    function loadState() {
+      try {
+        const raw = safeStorage.getItem(STORAGE_KEY) || safeStorage.getItem('training_pwa_v5') || safeStorage.getItem('training_pwa_v4') || safeStorage.getItem('training_pwa_v3');
+        if (!raw) return cloneDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = cloneDefaultState();
+        return {
+          profile: { ...def.profile, ...(parsed.profile || {}) },
+          review: {
+            highlight: parsed.review?.highlight || '',
+            focus: parsed.review?.focus || '',
+            nextMonthGoal: parsed.review?.nextMonthGoal || parsed.review?.febGoal || ''
+          },
+          entries: parsed.entries && typeof parsed.entries === 'object' && Object.keys(parsed.entries).length
+            ? parsed.entries
+            : def.entries
+        };
+      } catch (_) {
+        return cloneDefaultState();
+      }
+    }
+
+    let state = loadState();
+    let currentTab = 'dashboard';
+    let currentLogDate = START_DATE;
+    let draftStatus = 'Voltooid';
+    let draftSnack = '';
+    let draftVitamin = '';
+
+    // Grafiek toggle-states
+    let volumePeriod = 'day';
+    let volumeChartType = 'bar';
+    let weightPeriod = 'day';
+    let weightChartType = 'line';
+    let sleepPeriod = 'day';
+    let sleepChartType = 'bar';
+    let cardioPeriod = 'day';
+    let cardioChartType = 'line';
+    let zumbaPeriod = 'day';
+    let zumbaChartType = 'line';
+    const charts = {};
+
+    function saveState() {
+      const persisted = safeStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!persisted) {
+        setText('headerSubtitle', 'Start: wo 30-12-2026 • Tijdelijke opslag (geheugen)');
+      }
+    }
+
+    function showToast(msg) {
+      setText('toast', msg);
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function formatNLDate(iso) {
+      const [y, m, d] = String(iso).split('-').map(Number);
+      const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+      const days = ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'];
+      return `${days[dt.getUTCDay()]} ${String(d).padStart(2, '0')}-${String(m).padStart(2, '0')}-${y}`;
+    }
+
+    function shiftIsoDate(iso, deltaDays) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function getSortedEntries() {
+      return Object.values(state.entries || {})
+        .filter(e => e && typeof e.date === 'string')
+        .sort((a, b) => a.date.localeCompare(b.date));
+    }
+
+    function addNextDay() {
+      const sorted = getSortedEntries();
+      const lastDate = sorted.length ? sorted[sorted.length - 1].date : START_DATE;
+      const nextDate = shiftIsoDate(lastDate, 1);
+      if (!state.entries[nextDate]) {
+        state.entries[nextDate] = {
+          date: nextDate, status: 'Gepland', pushupSets: 4, pushupReps: 20, situpSets: 4, situpReps: 20,
+          cardioMinutes: '', cardioType: '', zumbaMin: '', zumbaType: '',
+          extraExercises: [], weightKg: '', steps: '', sleepHours: '', rpe: '', sleep: '', snack: '', vitamins: '', notes: ''
+        };
+        saveState();
+      }
+      switchTab('log');
+      loadEntryForDate(nextDate);
+      renderLoggedDaysList();
+      showToast(`Nieuwe dag toegevoegd: ${formatNLDate(nextDate)}`);
+    }
+
+    function computeStreaks(sortedEntries) {
+      const doneDates = new Set(
+        sortedEntries.filter(e => e.status === 'Voltooid' || e.status === 'Rustdag').map(e => e.date)
+      );
+      let longest = 0;
+      let run = 0;
+      const list = Array.from(doneDates).sort();
+      for (let i = 0; i < list.length; i++) {
+        if (i === 0) run = 1;
+        else {
+          const diffDays = (new Date(list[i] + 'T00:00:00Z') - new Date(list[i - 1] + 'T00:00:00Z')) / 86400000;
+          run = diffDays === 1 ? run + 1 : 1;
+        }
+        if (run > longest) longest = run;
+      }
+      let current = 0;
+      if (sortedEntries.length > 0) {
+        let cursor = sortedEntries[sortedEntries.length - 1].date;
+        while (doneDates.has(cursor)) {
+          current++;
+          cursor = shiftIsoDate(cursor, -1);
+        }
+      }
+      return { current, longest };
+    }
+
+    function compute7DayAvgWeight(targetDate, weightVal) {
+      const entries = getSortedEntries().filter(e => e.date <= targetDate && e.date !== targetDate && e.weightKg !== '' && e.weightKg != null && !Number.isNaN(Number(e.weightKg)));
+      const last6 = entries.slice(-6).map(e => Number(e.weightKg));
+      if (weightVal !== '' && weightVal != null && !Number.isNaN(Number(weightVal))) {
+        last6.push(Number(weightVal));
+      }
+      if (!last6.length) return null;
+      return last6.reduce((a, b) => a + b, 0) / last6.length;
+    }
+
+    function getBmiInfo(weightKg, heightCm) {
+      const h = Number(heightCm);
+      const w = Number(weightKg);
+      if (!h || !w || h <= 0 || w <= 0) return { bmi: null, category: '—' };
+      const bmi = w / Math.pow(h / 100, 2);
+      let category = 'Gezond gewicht';
+      if (bmi < 18.5) category = 'Ondergewicht';
+      else if (bmi >= 30) category = 'Obesitas';
+      else if (bmi >= 25) category = 'Overgewicht';
+      return { bmi, category };
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['dashboard', 'log', 'progression', 'guide'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `nav-btn flex flex-col items-center py-1.5 rounded-xl transition ${active ? 'text-emerald-400 bg-emerald-500/10' : 'text-slate-400 hover:text-white'}`;
+      });
+      if (tab === 'dashboard') renderDashboard();
+      if (tab === 'log') {
+        renderProfileAndPrs();
+        renderLoggedDaysList();
+      }
+      if (tab === 'progression') renderProgression();
+    }
+
+    function openQuickLog() {
+      switchTab('log');
+      loadEntryForDate(currentLogDate || START_DATE);
+    }
+
+    // ==================== DASHBOARD ====================
+    function renderDashboard() {
+      const entries = getSortedEntries();
+      const totalPushups = entries.reduce((s, e) => s + (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0), 0);
+      const totalSitups = entries.reduce((s, e) => s + (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0), 0);
+      const completedCount = entries.filter(e => e.status === 'Voltooid').length;
+      const completionPct = entries.length ? Math.round((completedCount / entries.length) * 100) : 0;
+      const streaks = computeStreaks(entries);
+
+      const cardioEntries = entries.filter(e => e.cardioMinutes !== '' && e.cardioMinutes != null && !Number.isNaN(Number(e.cardioMinutes)) && Number(e.cardioMinutes) > 0);
+      const totalCardio = cardioEntries.reduce((s, e) => s + Number(e.cardioMinutes), 0);
+      const avgCardio = cardioEntries.length ? Math.round(totalCardio / cardioEntries.length) : null;
+
+      const zumbaEntries = entries.filter(e => e.zumbaMin !== '' && e.zumbaMin != null && !Number.isNaN(Number(e.zumbaMin)) && Number(e.zumbaMin) > 0);
+      const totalZumba = zumbaEntries.reduce((s, e) => s + Number(e.zumbaMin), 0);
+      const avgZumba = zumbaEntries.length ? Math.round(totalZumba / zumbaEntries.length) : null;
+
+      const weightEntries = entries.filter(e => e.weightKg !== '' && e.weightKg != null && !Number.isNaN(Number(e.weightKg)));
+      const latestWeight = weightEntries.length ? Number(weightEntries[weightEntries.length - 1].weightKg) : null;
+      const avg7 = latestWeight != null ? compute7DayAvgWeight(weightEntries[weightEntries.length - 1].date, latestWeight) : null;
+
+      const stepEntries = entries.filter(e => e.steps !== '' && e.steps != null && !Number.isNaN(Number(e.steps)));
+      const totalSteps = stepEntries.reduce((s, e) => s + Number(e.steps), 0);
+      const avgSteps = stepEntries.length ? Math.round(totalSteps / stepEntries.length) : null;
+
+      const sleepEntries = entries.filter(e => e.sleepHours !== '' && e.sleepHours != null && !Number.isNaN(Number(e.sleepHours)));
+      const avgSleepHours = sleepEntries.length ? sleepEntries.reduce((s, e) => s + Number(e.sleepHours), 0) / sleepEntries.length : null;
+
+      const vitaminYesCount = entries.filter(e => e.vitamins === 'Ja').length;
+      const targetWeight = state.profile.targetWeightKg !== '' && !Number.isNaN(Number(state.profile.targetWeightKg)) ? Number(state.profile.targetWeightKg) : null;
+      const diffTarget = (latestWeight != null && targetWeight != null) ? (latestWeight - targetWeight) : null;
+      const bmiInfo = getBmiInfo(latestWeight, state.profile.heightCm);
+
+      const kpis = [
+        { label: 'Huidige reeks', value: `${streaks.current} d`, accent: 'text-emerald-300' },
+        { label: 'Langste reeks', value: `${streaks.longest} d`, accent: 'text-teal-300' },
+        { label: 'Totaal pushups', value: totalPushups.toLocaleString('nl-NL'), accent: 'text-white' },
+        { label: 'Totaal situps', value: totalSitups.toLocaleString('nl-NL'), accent: 'text-white' },
+        { label: 'Voltooiings %', value: `${completionPct}%`, accent: 'text-emerald-400' },
+        { label: 'Huidig gewicht', value: latestWeight != null ? `${latestWeight.toFixed(1).replace('.', ',')} kg` : '—', accent: 'text-white' },
+        { label: '7d gem. gewicht', value: avg7 != null ? `${avg7.toFixed(1).replace('.', ',')} kg` : '—', accent: 'text-teal-300' },
+        { label: 'Streefgewicht', value: targetWeight != null ? `${targetWeight.toFixed(1).replace('.', ',')} kg` : '—', accent: 'text-slate-200' },
+        { label: 'Verschil streef', value: diffTarget != null ? `${diffTarget >= 0 ? '+' : ''}${diffTarget.toFixed(1).replace('.', ',')} kg` : '—', accent: diffTarget != null && diffTarget <= 0 ? 'text-emerald-300' : 'text-amber-300' },
+        { label: 'BMI & categorie', value: bmiInfo.bmi != null ? `${bmiInfo.bmi.toFixed(1).replace('.', ',')} • ${bmiInfo.category}` : '—', accent: 'text-emerald-200' },
+        { label: 'Totaal stappen', value: stepEntries.length ? totalSteps.toLocaleString('nl-NL') : '—', accent: 'text-sky-300' },
+        { label: 'Gem. stappen/dag', value: avgSteps != null ? avgSteps.toLocaleString('nl-NL') : '—', accent: 'text-sky-200' },
+        { label: 'Gem. slaap/dag', value: avgSleepHours != null ? `${avgSleepHours.toFixed(1).replace('.', ',')} u` : '—', accent: 'text-indigo-300' },
+        { label: 'Vitamines (dagen)', value: `${vitaminYesCount} d`, accent: 'text-emerald-300' },
+        { label: 'Totaal cardio', value: cardioEntries.length ? `${totalCardio.toLocaleString('nl-NL')} min` : '0 min', accent: 'text-rose-300' },
+        { label: 'Gem. cardio/dag', value: avgCardio != null ? `${avgCardio} min` : '—', accent: 'text-rose-200' },
+        { label: 'Totaal Zumba', value: zumbaEntries.length ? `${totalZumba.toLocaleString('nl-NL')} min` : '0 min', accent: 'text-pink-400' },
+        { label: 'Gem. Zumba/dag', value: avgZumba != null ? `${avgZumba} min` : '—', accent: 'text-pink-300' }
+      ];
+
+      setHTML('kpiGrid', kpis.map(k => `
+        <div class="glass-card">
+          <p class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold truncate">${k.label}</p>
+          <p class="text-sm sm:text-base font-extrabold mt-1 truncate ${k.accent}">${k.value}</p>
+        </div>
+      `).join(''));
+
+      setText('volumeBadge', `${entries.length} ${entries.length === 1 ? 'dag' : 'dagen'} gelogd`);
+      setText('weightBadge', `${weightEntries.length} ${weightEntries.length === 1 ? 'dag' : 'dagen'} gelogd`);
+      setText('sleepBadge', `${sleepEntries.length} ${sleepEntries.length === 1 ? 'dag' : 'dagen'} gelogd`);
+      setText('cardioBadge', `${cardioEntries.length} ${cardioEntries.length === 1 ? 'dag' : 'dagen'} gelogd`);
+      setText('zumbaBadge', `${zumbaEntries.length} ${zumbaEntries.length === 1 ? 'dag' : 'dagen'} gelogd`);
+
+      renderAllCharts(entries, weightEntries, sleepEntries, cardioEntries, zumbaEntries);
+    }
+
+    function upsertChart(key, canvasId, config) {
+      try {
+        if (typeof window.Chart !== 'function') return;
+        const canvas = document.getElementById(canvasId);
+        if (!canvas) return;
+        if (charts[key]) charts[key].destroy();
+        charts[key] = new window.Chart(canvas.getContext('2d'), config);
+      } catch (_) {}
+    }
+
+    function aggregateSum(items, field, period, unitLabel) {
+      if (period === 'day') {
+        return {
+          labels: items.map(e => formatNLDate(e.date).slice(3, 8)),
+          values: items.map(e => Number(e[field]) || 0),
+          desc: `${unitLabel} per gelogde dag`
+        };
+      }
+      const map = new Map();
+      items.forEach(e => {
+        const key = period === 'month' ? e.date.slice(0, 7) : e.date.slice(0, 4);
+        map.set(key, (map.get(key) || 0) + (Number(e[field]) || 0));
+      });
+      const keys = Array.from(map.keys()).sort();
+      return {
+        labels: keys,
+        values: keys.map(k => map.get(k)),
+        desc: period === 'month' ? `Totaal ${unitLabel.toLowerCase()} per maand (som)` : `Totaal ${unitLabel.toLowerCase()} per jaar (som)`
+      };
+    }
+
+    function aggregateAvg(items, field, period, unitLabel) {
+      if (period === 'day') {
+        return {
+          labels: items.map(e => formatNLDate(e.date).slice(3, 8)),
+          values: items.map(e => Number(e[field])),
+          desc: `Dagelijkse metingen (${unitLabel})`
+        };
+      }
+      const map = new Map();
+      items.forEach(e => {
+        const key = period === 'month' ? e.date.slice(0, 7) : e.date.slice(0, 4);
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push(Number(e[field]));
+      });
+      const keys = Array.from(map.keys()).sort();
+      return {
+        labels: keys,
+        values: keys.map(k => Number((map.get(k).reduce((a, b) => a + b, 0) / map.get(k).length).toFixed(2))),
+        desc: period === 'month' ? `Gemiddelde per maand (${unitLabel})` : `Gemiddelde per jaar (${unitLabel})`
+      };
+    }
+
+    function renderAllCharts(entries, weightEntries, sleepEntries, cardioEntries, zumbaEntries) {
+      const labels = entries.map(e => formatNLDate(e.date).slice(3, 8));
+
+      // 1. Pushups & Situps
+      let volLabels, volPush, volSit, volDesc;
+      if (volumePeriod === 'day') {
+        volLabels = labels;
+        volPush = entries.map(e => (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0));
+        volSit = entries.map(e => (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0));
+        volDesc = 'Volume per gelogde dag';
+      } else {
+        const map = new Map();
+        entries.forEach(e => {
+          const k = volumePeriod === 'month' ? e.date.slice(0, 7) : e.date.slice(0, 4);
+          if (!map.has(k)) map.set(k, { p: 0, s: 0 });
+          map.get(k).p += (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0);
+          map.get(k).s += (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0);
+        });
+        volLabels = Array.from(map.keys()).sort();
+        volPush = volLabels.map(k => map.get(k).p);
+        volSit = volLabels.map(k => map.get(k).s);
+        volDesc = volumePeriod === 'month' ? 'Totaal volume per maand (som)' : 'Totaal volume per jaar (som)';
+      }
+      setText('volumeChartDesc', volDesc);
+      upsertChart('volume', 'chartVolume', {
+        type: volumeChartType,
+        data: {
+          labels: volLabels,
+          datasets: [
+            { label: 'Pushups', data: volPush, borderColor: '#10b981', backgroundColor: volumeChartType === 'line' ? 'rgba(16,185,129,0.18)' : '#10b981', fill: volumeChartType === 'line', tension: 0.35, borderRadius: volumeChartType === 'bar' ? 6 : 0, pointRadius: 4, pointBackgroundColor: '#10b981' },
+            { label: 'Situps', data: volSit, borderColor: '#2dd4bf', backgroundColor: volumeChartType === 'line' ? 'rgba(45,212,191,0.16)' : '#2dd4bf', fill: volumeChartType === 'line', tension: 0.35, borderRadius: volumeChartType === 'bar' ? 6 : 0, pointRadius: 4, pointBackgroundColor: '#2dd4bf' }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } } } }
+      });
+
+      // 2. Gewicht (kg)
+      const wAgg = aggregateAvg(weightEntries, 'weightKg', weightPeriod, 'kg');
+      setText('weightChartDesc', wAgg.desc);
+      upsertChart('weight', 'chartWeight', {
+        type: weightChartType,
+        data: {
+          labels: wAgg.labels,
+          datasets: [{ label: 'Gewicht (kg)', data: wAgg.values, borderColor: '#f59e0b', backgroundColor: weightChartType === 'line' ? 'rgba(245,158,11,0.18)' : '#34d399', fill: weightChartType === 'line', tension: 0.35, borderRadius: weightChartType === 'bar' ? 8 : 0, pointRadius: 4, pointBackgroundColor: '#10b981' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } } } }
+      });
+
+      // 3. Slaap (uren)
+      const sAgg = aggregateAvg(sleepEntries, 'sleepHours', sleepPeriod, 'uren');
+      setText('sleepChartDesc', sAgg.desc);
+      upsertChart('sleepHours', 'chartSleepHours', {
+        type: sleepChartType,
+        data: {
+          labels: sAgg.labels,
+          datasets: [{ label: 'Slaap (uren)', data: sAgg.values, borderColor: '#818cf8', backgroundColor: sleepChartType === 'line' ? 'rgba(129,140,248,0.18)' : '#818cf8', fill: sleepChartType === 'line', tension: 0.35, borderRadius: sleepChartType === 'bar' ? 6 : 0, pointRadius: 4, pointBackgroundColor: '#818cf8' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } } } }
+      });
+
+      // 4. Cardio (min)
+      const cAgg = aggregateSum(cardioEntries, 'cardioMinutes', cardioPeriod, 'Cardiominuten');
+      setText('cardioChartDesc', cAgg.desc);
+      upsertChart('cardio', 'chartCardio', {
+        type: cardioChartType,
+        data: {
+          labels: cAgg.labels,
+          datasets: [{ label: 'Cardio (min)', data: cAgg.values, borderColor: '#fb7185', backgroundColor: cardioChartType === 'line' ? 'rgba(251,113,133,0.2)' : '#fb7185', fill: cardioChartType === 'line', tension: 0.35, borderRadius: cardioChartType === 'bar' ? 8 : 0, pointRadius: 4, pointBackgroundColor: '#f43f5e' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } } } }
+      });
+
+      // 5. NIEUW: Zumba Workout (min)
+      const zAgg = aggregateSum(zumbaEntries, 'zumbaMin', zumbaPeriod, 'Zumba-minuten');
+      setText('zumbaChartDesc', zAgg.desc);
+      upsertChart('zumba', 'chartZumba', {
+        type: zumbaChartType,
+        data: {
+          labels: zAgg.labels,
+          datasets: [{ label: 'Zumba (min)', data: zAgg.values, borderColor: '#ec4899', backgroundColor: zumbaChartType === 'line' ? 'rgba(236,72,153,0.22)' : '#ec4899', fill: zumbaChartType === 'line', tension: 0.35, borderRadius: zumbaChartType === 'bar' ? 8 : 0, pointRadius: 4, pointBackgroundColor: '#db2777' }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: '#cbd5e1', font: { size: 11 } } } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { beginAtZero: true, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } } } }
+      });
+
+      // 6. Stappen per dag
+      upsertChart('steps', 'chartSteps', {
+        type: 'bar',
+        data: { labels, datasets: [{ label: 'Stappen', data: entries.map(e => Number(e.steps) || 0), backgroundColor: '#38bdf8', borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: '#94a3b8' }, grid: { display: false } }, y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } } } }
+      });
+
+      // 7, 8, 9. Ringgrafieken
+      const statusOrder = ['Voltooid', 'Gedeeltelijk', 'Rustdag', 'Gepland'];
+      upsertChart('status', 'chartStatus', {
+        type: 'doughnut',
+        data: { labels: statusOrder, datasets: [{ data: statusOrder.map(st => entries.filter(e => e.status === st).length), backgroundColor: ['#10b981', '#eab308', '#38bdf8', '#64748b'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 10 } } } } }
+      });
+
+      const snackOrder = ['Niet', 'Weinig', 'Gemiddeld', 'Veel'];
+      upsertChart('snack', 'chartSnack', {
+        type: 'doughnut',
+        data: { labels: snackOrder, datasets: [{ data: snackOrder.map(sn => entries.filter(e => e.snack === sn).length), backgroundColor: ['#22c55e', '#facc15', '#fb923c', '#ef4444'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 10 } } } } }
+      });
+
+      const vitOrder = ['Ja', 'Nee'];
+      upsertChart('vitamins', 'chartVitamins', {
+        type: 'doughnut',
+        data: { labels: vitOrder, datasets: [{ data: vitOrder.map(v => entries.filter(e => e.vitamins === v).length), backgroundColor: ['#10b981', '#fb7185'], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '62%', plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1', boxWidth: 10, font: { size: 10 } } } } }
+      });
+    }
+
+    function updateBtnGroup(selector, activeVal, attr, activeCls, inactiveCls) {
+      document.querySelectorAll(selector).forEach(b => {
+        const active = b.dataset[attr] === activeVal;
+        b.className = `${selector.slice(1)} px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${active ? activeCls : inactiveCls}`;
+      });
+    }
+    const P_ACTIVE = 'bg-emerald-500 text-slate-950';
+    const T_ACTIVE = 'bg-teal-500 text-slate-950';
+    const BTN_IDLE = 'text-slate-300 hover:text-white';
+
+    function setVolumePeriod(p) { volumePeriod = p; updateBtnGroup('.volume-period-btn', p, 'period', P_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setVolumeChartType(t) { volumeChartType = t; updateBtnGroup('.volume-type-btn', t, 'type', T_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setWeightPeriod(p) { weightPeriod = p; updateBtnGroup('.weight-period-btn', p, 'period', P_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setWeightChartType(t) { weightChartType = t; updateBtnGroup('.weight-type-btn', t, 'type', T_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setSleepPeriod(p) { sleepPeriod = p; updateBtnGroup('.sleep-period-btn', p, 'period', P_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setSleepChartType(t) { sleepChartType = t; updateBtnGroup('.sleep-type-btn', t, 'type', T_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setCardioPeriod(p) { cardioPeriod = p; updateBtnGroup('.cardio-period-btn', p, 'period', P_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setCardioChartType(t) { cardioChartType = t; updateBtnGroup('.cardio-type-btn', t, 'type', T_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setZumbaPeriod(p) { zumbaPeriod = p; updateBtnGroup('.zumba-period-btn', p, 'period', P_ACTIVE, BTN_IDLE); renderDashboard(); }
+    function setZumbaChartType(t) { zumbaChartType = t; updateBtnGroup('.zumba-type-btn', t, 'type', T_ACTIVE, BTN_IDLE); renderDashboard(); }
+
+    // ==================== SCHEMA / LOGBOEK ====================
+    function loadEntryForDate(iso) {
+      currentLogDate = iso;
+      const dateInput = document.getElementById('logDateInput');
+      if (dateInput) dateInput.value = iso;
+      setText('logDayLabel', formatNLDate(iso));
+
+      const e = state.entries[iso] || {
+        date: iso, status: 'Gepland', pushupSets: 0, pushupReps: 0, situpSets: 0, situpReps: 0,
+        cardioMinutes: '', cardioType: '', zumbaMin: '', zumbaType: '',
+        extraExercises: [], weightKg: '', steps: '', sleepHours: '', rpe: '', sleep: '', snack: '', vitamins: '', notes: ''
+      };
+
+      selectStatus(e.status || 'Gepland');
+      selectSnack(e.snack || '');
+      selectVitamin(e.vitamins || '');
+
+      const fields = {
+        pushupSets: e.pushupSets ?? 0,
+        pushupReps: e.pushupReps ?? 0,
+        situpSets: e.situpSets ?? 0,
+        situpReps: e.situpReps ?? 0,
+        logCardioMinutes: e.cardioMinutes ?? '',
+        logCardioType: e.cardioType ?? '',
+        logZumbaMinutes: e.zumbaMin ?? '',
+        logZumbaType: e.zumbaType ?? '',
+        logWeight: e.weightKg ?? '',
+        logSteps: e.steps ?? '',
+        logSleepHours: e.sleepHours ?? '',
+        logRpe: e.rpe ?? '',
+        logSleep: e.sleep ?? '',
+        logNotes: e.notes ?? ''
+      };
+      Object.entries(fields).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val;
+      });
+
+      renderExtraExercises(e.extraExercises || []);
+      updateTotalsPreview();
+      updateWeightAvgPreview();
+    }
+
+    function shiftLogDate(delta) {
+      loadEntryForDate(shiftIsoDate(currentLogDate, delta));
+    }
+
+    function selectStatus(status) {
+      draftStatus = status;
+      const styles = {
+        Voltooid: 'bg-emerald-500/25 border-emerald-400 text-emerald-200',
+        Gedeeltelijk: 'bg-amber-500/25 border-amber-400 text-amber-200',
+        Rustdag: 'bg-sky-500/25 border-sky-400 text-sky-200',
+        Gepland: 'bg-slate-200/20 border-slate-300 text-white'
+      };
+      document.querySelectorAll('.status-btn').forEach(btn => {
+        const s = btn.dataset.status;
+        btn.className = `status-btn py-2.5 px-3 rounded-xl text-xs font-bold border transition ${s === status ? styles[s] : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-white'}`;
+      });
+    }
+
+    function selectSnack(snack) {
+      draftSnack = snack;
+      const styles = {
+        Niet: 'bg-green-500/25 border-green-400 text-green-200',
+        Weinig: 'bg-yellow-500/25 border-yellow-400 text-yellow-200',
+        Gemiddeld: 'bg-orange-500/25 border-orange-400 text-orange-200',
+        Veel: 'bg-red-500/25 border-red-400 text-red-200'
+      };
+      document.querySelectorAll('.snack-btn').forEach(btn => {
+        const s = btn.dataset.snack;
+        btn.className = `snack-btn py-2 px-2 rounded-xl text-xs font-bold border transition ${s === snack ? styles[s] : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-white'}`;
+      });
+    }
+
+    function selectVitamin(vitamin) {
+      draftVitamin = vitamin;
+      const styles = {
+        Ja: 'bg-emerald-500/25 border-emerald-400 text-emerald-200',
+        Nee: 'bg-rose-500/25 border-rose-400 text-rose-200'
+      };
+      document.querySelectorAll('.vitamin-btn').forEach(btn => {
+        const v = btn.dataset.vitamin;
+        btn.className = `vitamin-btn py-2 px-3 rounded-xl text-xs font-bold border transition ${v === vitamin ? styles[v] : 'bg-slate-900/70 border-slate-700/60 text-slate-400 hover:text-white'}`;
+      });
+    }
+
+    function renderExtraExercises(list) {
+      const container = document.getElementById('extraExercisesContainer');
+      if (!container) return;
+      container.innerHTML = '';
+      list.forEach(item => addExtraExerciseRow(item));
+    }
+
+    function addExtraExerciseRow(item = { name: '', sets: 0, reps: 0 }) {
+      const container = document.getElementById('extraExercisesContainer');
+      if (!container) return;
+      const row = document.createElement('div');
+      row.className = 'extra-row grid grid-cols-12 gap-1.5 items-center';
+      row.innerHTML = `
+        <input type="text" value="${item.name || ''}" placeholder="Oefening" class="extra-name col-span-5 px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none" />
+        <input type="number" min="0" value="${item.sets ?? 0}" placeholder="Sets" class="extra-sets col-span-3 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none" />
+        <input type="number" min="0" value="${item.reps ?? 0}" placeholder="Reps" class="extra-reps col-span-3 px-2 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-emerald-400 focus:outline-none" />
+        <button type="button" onclick="this.parentElement.remove()" class="col-span-1 py-2 rounded-xl bg-rose-500/20 text-rose-300 text-xs font-bold hover:bg-rose-500/30">×</button>
+      `;
+      container.appendChild(row);
+    }
+
+    function updateTotalsPreview() {
+      const pSets = Number(document.getElementById('pushupSets')?.value) || 0;
+      const pReps = Number(document.getElementById('pushupReps')?.value) || 0;
+      const sSets = Number(document.getElementById('situpSets')?.value) || 0;
+      const sReps = Number(document.getElementById('situpReps')?.value) || 0;
+      setText('pushupTotalPreview', `${pSets * pReps} totaal`);
+      setText('situpTotalPreview', `${sSets * sReps} totaal`);
+    }
+
+    function updateWeightAvgPreview() {
+      const raw = document.getElementById('logWeight')?.value ?? '';
+      const avg = compute7DayAvgWeight(currentLogDate, raw === '' ? null : Number(raw));
+      setText('weightAvgPreview', `7d gem.: ${avg != null ? avg.toFixed(1).replace('.', ',') + ' kg' : '—'}`);
+    }
+
+    function saveCurrentEntry() {
+      const extras = Array.from(document.querySelectorAll('.extra-row')).map(row => ({
+        name: row.querySelector('.extra-name')?.value.trim() || '',
+        sets: Number(row.querySelector('.extra-sets')?.value) || 0,
+        reps: Number(row.querySelector('.extra-reps')?.value) || 0
+      })).filter(x => x.name || x.sets || x.reps);
+
+      const rawCardio = document.getElementById('logCardioMinutes')?.value ?? '';
+      const rawZumba = document.getElementById('logZumbaMinutes')?.value ?? '';
+      const rawWeight = document.getElementById('logWeight')?.value ?? '';
+      const rawSteps = document.getElementById('logSteps')?.value ?? '';
+      const rawSleepHours = document.getElementById('logSleepHours')?.value ?? '';
+
+      state.entries[currentLogDate] = {
+        date: currentLogDate,
+        status: draftStatus,
+        pushupSets: Number(document.getElementById('pushupSets')?.value) || 0,
+        pushupReps: Number(document.getElementById('pushupReps')?.value) || 0,
+        situpSets: Number(document.getElementById('situpSets')?.value) || 0,
+        situpReps: Number(document.getElementById('situpReps')?.value) || 0,
+        cardioMinutes: rawCardio === '' ? '' : Number(rawCardio),
+        cardioType: document.getElementById('logCardioType')?.value.trim() || '',
+        zumbaMin: rawZumba === '' ? '' : Number(rawZumba),
+        zumbaType: document.getElementById('logZumbaType')?.value.trim() || '',
+        extraExercises: extras,
+        weightKg: rawWeight === '' ? '' : Number(rawWeight),
+        steps: rawSteps === '' ? '' : Number(rawSteps),
+        sleepHours: rawSleepHours === '' ? '' : Number(rawSleepHours),
+        rpe: document.getElementById('logRpe')?.value || '',
+        sleep: document.getElementById('logSleep')?.value || '',
+        snack: draftSnack,
+        vitamins: draftVitamin,
+        notes: document.getElementById('logNotes')?.value.trim() || ''
+      };
+
+      saveState();
+      renderLoggedDaysList();
+      renderProfileAndPrs();
+      showToast(`Opgeslagen voor ${formatNLDate(currentLogDate)}`);
+    }
+
+    function saveProfileFromInputs() {
+      state.profile.heightCm = document.getElementById('schemaHeight')?.value ?? '';
+      state.profile.targetWeightKg = document.getElementById('schemaTargetWeight')?.value ?? '';
+      saveState();
+      renderProfileAndPrs();
+    }
+
+    function renderProfileAndPrs() {
+      const hEl = document.getElementById('schemaHeight');
+      const tEl = document.getElementById('schemaTargetWeight');
+      if (hEl) hEl.value = state.profile.heightCm ?? '';
+      if (tEl) tEl.value = state.profile.targetWeightKg ?? '';
+
+      const entries = getSortedEntries();
+      const weightEntries = entries.filter(e => e.weightKg !== '' && e.weightKg != null && !Number.isNaN(Number(e.weightKg)));
+      const latestWeight = weightEntries.length ? Number(weightEntries[weightEntries.length - 1].weightKg) : null;
+      const targetWeight = state.profile.targetWeightKg !== '' && !Number.isNaN(Number(state.profile.targetWeightKg)) ? Number(state.profile.targetWeightKg) : null;
+      const diffTarget = (latestWeight != null && targetWeight != null) ? (latestWeight - targetWeight) : null;
+      const bmiInfo = getBmiInfo(latestWeight, state.profile.heightCm);
+
+      setHTML('schemaBmiBox', `
+        <div>
+          <p class="text-xs text-slate-400">Automatische BMI</p>
+          <p class="text-xl font-extrabold text-emerald-300">${bmiInfo.bmi != null ? bmiInfo.bmi.toFixed(1).replace('.', ',') : '—'}</p>
+          <p class="text-[11px] text-slate-400 mt-0.5">Verschil streef: ${diffTarget != null ? (diffTarget >= 0 ? '+' : '') + diffTarget.toFixed(1).replace('.', ',') + ' kg' : '—'}</p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-slate-400">Categorie</p>
+          <p class="text-sm font-bold text-white">${bmiInfo.category}</p>
+        </div>
+      `);
+
+      const maxPush = entries.reduce((m, e) => Math.max(m, (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0)), 0);
+      const maxSit = entries.reduce((m, e) => Math.max(m, (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0)), 0);
+      const maxCardio = entries.reduce((m, e) => Math.max(m, Number(e.cardioMinutes) || 0), 0);
+      const maxZumba = entries.reduce((m, e) => Math.max(m, Number(e.zumbaMin) || 0), 0);
+      const weights = weightEntries.map(e => Number(e.weightKg));
+      const minW = weights.length ? Math.min(...weights).toFixed(1).replace('.', ',') + ' kg' : '—';
+      const maxW = weights.length ? Math.max(...weights).toFixed(1).replace('.', ',') + ' kg' : '—';
+
+      setHTML('schemaPrGrid', [
+        { label: 'Max pushups / dag', val: maxPush },
+        { label: 'Max situps / dag', val: maxSit },
+        { label: 'Laagste gewicht', val: minW },
+        { label: 'Hoogste gewicht', val: maxW },
+        { label: 'Max cardio / dag', val: maxCardio ? `${maxCardio} min` : '0 min' },
+        { label: 'Max Zumba / dag', val: maxZumba ? `${maxZumba} min` : '0 min' }
+      ].map(pr => `
+        <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 p-3">
+          <p class="text-[11px] text-slate-400">${pr.label}</p>
+          <p class="text-base font-extrabold text-white mt-0.5">${pr.val}</p>
+        </div>
+      `).join(''));
+    }
+
+    function renderLoggedDaysList() {
+      const entries = getSortedEntries().reverse();
+      setText('loggedCountBadge', `${entries.length} ${entries.length === 1 ? 'dag' : 'dagen'}`);
+      const badgeColor = {
+        Voltooid: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40',
+        Gedeeltelijk: 'bg-amber-500/20 text-amber-300 border-amber-500/40',
+        Rustdag: 'bg-sky-500/20 text-sky-300 border-sky-500/40',
+        Gepland: 'bg-slate-700/50 text-slate-300 border-slate-600'
+      };
+      setHTML('loggedDaysList', entries.map(e => {
+        const p = (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0);
+        const s = (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0);
+        const cBadge = e.cardioMinutes && Number(e.cardioMinutes) > 0
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">Cardio ${e.cardioMinutes}m</span>` : '';
+        const zBadge = e.zumbaMin && Number(e.zumbaMin) > 0
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-pink-500/15 text-pink-300 border border-pink-500/35">Zumba ${e.zumbaMin}m</span>` : '';
+        const vBadge = e.vitamins
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full ${e.vitamins === 'Ja' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'} border">Vit: ${e.vitamins}</span>` : '';
+        const snBadge = e.snack
+          ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-200 border border-amber-500/30">Snoep: ${e.snack}</span>` : '';
+        const w = e.weightKg !== '' && e.weightKg != null ? `${Number(e.weightKg).toFixed(1).replace('.', ',')} kg` : '—';
+        return `
+          <button type="button" onclick="loadEntryForDate('${e.date}')" class="w-full text-left p-3 rounded-xl bg-slate-900/75 hover:bg-slate-800/90 border border-slate-700/60 flex items-center justify-between gap-2 transition">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-bold text-white">${formatNLDate(e.date)}</span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full border font-semibold ${badgeColor[e.status] || badgeColor.Gepland}">${e.status}</span>
+                ${cBadge}${zBadge}${vBadge}${snBadge}
+              </div>
+              <p class="text-[11px] text-slate-400 truncate">Pushups: ${p} • Situps: ${s} • Gewicht: ${w}</p>
+            </div>
+            <span class="text-xs text-emerald-400 font-semibold shrink-0">Bewerk →</span>
+          </button>
+        `;
+      }).join(''));
+    }
+
+    // ==================== OPBOUW ====================
+    function renderProgression() {
+      const weeks = [
+        { week: 1, title: 'Basis', sets: 4, reps: 20, dailyTarget: 80, start: '2026-12-30', end: '2027-01-05' },
+        { week: 2, title: 'Lichte verhoging', sets: 5, reps: 18, dailyTarget: 90, start: '2027-01-06', end: '2027-01-12' },
+        { week: 3, title: 'Volume uitbreiden', sets: 5, reps: 20, dailyTarget: 100, start: '2027-01-13', end: '2027-01-19' },
+        { week: 4, title: 'Consolidatie & groei', sets: 6, reps: 20, dailyTarget: 120, start: '2027-01-20', end: '2027-01-26' }
+      ];
+      const entries = getSortedEntries();
+      setHTML('progressionCards', weeks.map(w => {
+        const weekEntries = entries.filter(e => e.date >= w.start && e.date <= w.end);
+        const actualPush = weekEntries.reduce((sum, e) => sum + (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0), 0);
+        const actualSit = weekEntries.reduce((sum, e) => sum + (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0), 0);
+        const actualCardio = weekEntries.reduce((sum, e) => sum + (Number(e.cardioMinutes) || 0), 0);
+        const actualZumba = weekEntries.reduce((sum, e) => sum + (Number(e.zumbaMin) || 0), 0);
+        const plannedWeekTotal = w.dailyTarget * 7;
+        const pctTotal = Math.min(100, Math.round(((actualPush + actualSit) / (plannedWeekTotal * 2)) * 100));
+        return `
+          <div class="rounded-2xl bg-slate-900/80 border border-slate-700/60 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-xs font-extrabold text-emerald-300">Week ${w.week} • ${w.title}</span>
+                <p class="text-[11px] text-slate-400">Plan: ${w.sets}×${w.reps} (${w.dailyTarget}/dag) pushups &amp; situps</p>
+              </div>
+              <span class="text-xs font-bold text-white bg-slate-800 px-2.5 py-1 rounded-lg">${pctTotal}%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-800 overflow-hidden">
+              <div class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all" style="width:${pctTotal}%"></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] text-slate-300">
+              <div class="bg-slate-950/70 rounded-xl px-2.5 py-1.5">Pushups: <strong>${actualPush}</strong>/${plannedWeekTotal}</div>
+              <div class="bg-slate-950/70 rounded-xl px-2.5 py-1.5">Situps: <strong>${actualSit}</strong>/${plannedWeekTotal}</div>
+              <div class="bg-rose-950/40 rounded-xl px-2.5 py-1.5 text-rose-200">Cardio: <strong>${actualCardio}m</strong></div>
+              <div class="bg-pink-950/40 rounded-xl px-2.5 py-1.5 text-pink-200">Zumba: <strong>${actualZumba}m</strong></div>
+            </div>
+          </div>
+        `;
+      }).join(''));
+
+      const h = document.getElementById('reviewHighlight');
+      const f = document.getElementById('reviewFocus');
+      const g = document.getElementById('reviewNextMonthGoal');
+      if (h) h.value = state.review.highlight || '';
+      if (f) f.value = state.review.focus || '';
+      if (g) g.value = state.review.nextMonthGoal || '';
+    }
+
+    function saveReview() {
+      state.review = {
+        highlight: document.getElementById('reviewHighlight')?.value.trim() || '',
+        focus: document.getElementById('reviewFocus')?.value.trim() || '',
+        nextMonthGoal: document.getElementById('reviewNextMonthGoal')?.value.trim() || ''
+      };
+      saveState();
+      showToast('Terugblik & doelen opgeslagen');
+    }
+
+    // ==================== EXPORT / IMPORT / RESET ====================
+    function toggleResetConfirm(show) {
+      const box = document.getElementById('resetConfirmBox');
+      if (box) box.classList.toggle('hidden', !show);
+    }
+
+    function exportCSV() {
+      const headers = ['Datum', 'Dag', 'Status', 'Pushup Sets', 'Pushup Reps', 'Totaal Pushups', 'Situp Sets', 'Situp Reps', 'Totaal Situps', 'Cardio (min)', 'Cardio Type', 'Zumba (min)', 'Zumba Type', 'Gewicht (kg)', 'Stappen', 'Slaap (uren)', 'RPE', 'Slaap/Energie', 'Gesnoept', 'Vitamines', 'Notities'];
+      const rows = getSortedEntries().map(e => {
+        const p = (Number(e.pushupSets) || 0) * (Number(e.pushupReps) || 0);
+        const s = (Number(e.situpSets) || 0) * (Number(e.situpReps) || 0);
+        const w = e.weightKg !== '' && e.weightKg != null ? String(e.weightKg).replace('.', ',') : '';
+        const sl = e.sleepHours !== '' && e.sleepHours != null ? String(e.sleepHours).replace('.', ',') : '';
+        const dayName = formatNLDate(e.date).slice(0, 2);
+        return [
+          e.date, dayName, e.status, e.pushupSets, e.pushupReps, p, e.situpSets, e.situpReps, s,
+          e.cardioMinutes ?? '', `"${(e.cardioType || '').replace(/"/g, '""')}"`,
+          e.zumbaMin ?? '', `"${(e.zumbaType || '').replace(/"/g, '""')}"`,
+          w, e.steps ?? '', sl, e.rpe || '', e.sleep || '', e.snack || '', e.vitamins || '',
+          `"${(e.notes || '').replace(/"/g, '""')}"`
+        ].join(';');
+      });
+      downloadFile('\uFEFF' + [headers.join(';'), ...rows].join('\n'), 'trainingsschema-export.csv', 'text/csv;charset=utf-8;');
+      showToast('CSV geëxporteerd inclusief Cardio & Zumba');
+    }
+
+    function importCSV(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const lines = String(reader.result).replace(/^\uFEFF/, '').split(/\r?\n/).filter(Boolean);
+          if (lines.length < 2) throw new Error('Geen rijen');
+          const sep = lines[0].includes(';') ? ';' : ',';
+          let imported = 0;
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+            const date = cols[0];
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) continue;
+            const existing = state.entries[date] || {
+              date, status: 'Gepland', pushupSets: 4, pushupReps: 20, situpSets: 4, situpReps: 20,
+              cardioMinutes: '', cardioType: '', zumbaMin: '', zumbaType: '',
+              extraExercises: [], weightKg: '', steps: '', sleepHours: '', rpe: '', sleep: '', snack: '', vitamins: '', notes: ''
+            };
+            if (cols.length >= 20) {
+              existing.status = cols[2] || existing.status;
+              existing.pushupSets = Number(cols[3]) || 0;
+              existing.pushupReps = Number(cols[4]) || 0;
+              existing.situpSets = Number(cols[6]) || 0;
+              existing.situpReps = Number(cols[7]) || 0;
+              existing.cardioMinutes = cols[9] === '' ? '' : Number(cols[9]);
+              existing.cardioType = cols[10] || '';
+              existing.zumbaMin = cols[11] === '' ? '' : Number(cols[11]);
+              existing.zumbaType = cols[12] || '';
+              existing.weightKg = cols[13] === '' ? '' : Number(cols[13].replace(',', '.'));
+              existing.steps = cols[14] === '' ? '' : Number(cols[14].replace(/\s/g, ''));
+              existing.sleepHours = cols[15] === '' ? '' : Number(cols[15].replace(',', '.'));
+              existing.rpe = cols[16] || '';
+              existing.sleep = cols[17] || '';
+              existing.snack = cols[18] || '';
+              existing.vitamins = cols[19] || '';
+              existing.notes = cols[20] || '';
+            }
+            state.entries[date] = existing;
+            imported++;
+          }
+          saveState();
+          loadEntryForDate(currentLogDate);
+          renderDashboard();
+          renderLoggedDaysList();
+          showToast(`${imported} dag(en) geïmporteerd uit CSV`);
+        } catch (_) {
+          showToast('CSV-import mislukt');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function exportJSON() {
+      downloadFile(JSON.stringify(state, null, 2), 'trainingsschema-backup.json', 'application/json');
+      showToast('JSON-back-up gedownload');
+    }
+
+    function importJSON(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed || typeof parsed.entries !== 'object') throw new Error('Ongeldig formaat');
+          const def = cloneDefaultState();
+          state = {
+            profile: { ...def.profile, ...(parsed.profile || {}) },
+            review: {
+              highlight: parsed.review?.highlight || '',
+              focus: parsed.review?.focus || '',
+              nextMonthGoal: parsed.review?.nextMonthGoal || parsed.review?.febGoal || ''
+            },
+            entries: parsed.entries
+          };
+          saveState();
+          loadEntryForDate(currentLogDate);
+          renderDashboard();
+          renderProfileAndPrs();
+          showToast('JSON-back-up geïmporteerd');
+        } catch (_) {
+          showToast('Import mislukt: ongeldig JSON-bestand');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetToStartData(fromErrorBanner) {
+      state = cloneDefaultState();
+      saveState();
+      toggleResetConfirm(false);
+      if (fromErrorBanner) hideErrorBanner();
+      loadEntryForDate(START_DATE);
+      renderDashboard();
+      renderLoggedDaysList();
+      renderProgression();
+      renderProfileAndPrs();
+      showToast('Hersteld naar startstaat (wo 30-12-2026)');
+    }
+
+    function downloadFile(content, filename, mime) {
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        loadEntryForDate(START_DATE);
+        renderDashboard();
+        renderLoggedDaysList();
+        renderProgression();
+        renderProfileAndPrs();
+      } catch (e) {
+        showErrorBanner(e && e.message ? e.message : 'Kon de app niet initialiseren.');
+      }
+    });
+  </script>
+</body>
+</html>
+```
